@@ -77,9 +77,14 @@ public final class FakeWebSocketPeer {
         sendFrame(FINAL | CLOSE, data.toByteArray());
     }
 
-    /** Cuts the connection without a close frame. */
+    /** Ends the connection without a close frame. Without TLS, java.net.http can miss this right after a text. */
     public void drop() throws IOException {
         connection.drop();
+    }
+
+    /** Resets the connection without a close frame. java.net.http reports this also right after a text. */
+    public void reset() throws IOException {
+        connection.reset();
     }
 
     void sendFrame(int head, byte[] data) throws IOException {

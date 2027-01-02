@@ -89,6 +89,12 @@ public final class FakeConnection {
         socket.close();
     }
 
+    /** Cuts the connection with a TCP reset. */
+    void reset() throws IOException {
+        socket.setSoLinger(true, 0);
+        socket.close();
+    }
+
     /** Fails if the client does not close the connection in time. */
     void awaitClosed() throws IOException {
         byte[] ignored = new byte[8192];
