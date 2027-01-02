@@ -16,7 +16,7 @@ import network
 import settings
 from targets import Target
 
-from download import download, download_json, maven_versions
+from download import Missing, download, download_json, maven_versions
 
 FORGE = "https://maven.minecraftforge.net/net/minecraftforge/forge"
 NEOFORGE = "https://maven.neoforged.net/releases/net/neoforged"
@@ -78,33 +78,39 @@ class Installer:
 
     def _install_client(self, target):
         """Also installs the Java that Mojang provides for this Minecraft."""
-        _run([*self._portablemc(), "--jvm-policy", "mojang", "--dry", _client_version(target)], self.home)
+        _run([*self._portablemc(), "--jvm-policy", "mojang", "--dry", self._client_version(target)], self.home)
 
     def _portablemc(self):
         return [str(self.portablemc), "--output", "machine", "--main-dir", str(self.minecraft), "start"]
 
+    def _client_version(self, target):
+        """The client has no loader if the server reliably accepts it, like the players who do not know that there is a mod."""
+        if not str(target).startswith(NEEDS_FORGE_CLIENT):
+            return target.minecraft
+        name = f"forge-{target.minecraft}-{target.loader}"
+        versions = self.minecraft / "versions"
+        installed = next((found for pattern in (name, f"{name}-*") for found in versions.glob(pattern)), None)
+        return installed.name.replace("-", "::", 1) if installed else f"forge::{_full_version(target)}"
+
     def _client_command(self, target, client):
         options = ["--mc-dir", str(client), "--jvm", self._java(target), "--resolution", "854x480",
                    "--username", settings.PLAYER]
-        return [*self._portablemc(), "--fetch-exclude-all", *options, _client_version(target).replace("::", "-")]
+        return [*self._portablemc(), "--fetch-exclude-all", *options, self._client_version(target).replace("::", "-")]
 
     def _install_server(self, target, server):
+        """Keep what an earlier try has downloaded. The installers check it and download only the rest."""
         if (server / "installed").exists():
             return
-        shutil.rmtree(server, ignore_errors=True)
-        server.mkdir(parents=True)
+        server.mkdir(parents=True, exist_ok=True)
+        installer = server / "installer.jar"
+        if not installer.exists():
+            _fetch_installer(target, installer)
+        options = ["--installServer"]
         if target.runtime == "Fabric":
-            installer = _fetch(FABRIC_INSTALLER_URL, server / "installer.jar", "sha256", FABRIC_INSTALLER_SHA256)
             options = ["server", "-mcversion", target.minecraft, "-loader", target.loader, "-downloadMinecraft"]
-        else:
-            url = _installer_url(target)
-            installer = _fetch(url, server / "installer.jar", *_published_checksum(url))
-            options = ["--installServer"]
-            if target.minecraft.startswith("1.12"):
-                library = f"{MAVEN_CENTRAL}/{LOST_LIBRARY}"
-                _fetch(library, server / "libraries" / LOST_LIBRARY, *_published_checksum(library))
+        elif target.minecraft.startswith("1.12"):
+            _fetch_lost_library(server)
         _run([self._java(target), "-jar", str(installer), *options], server)
-        installer.unlink()
         (server / "installed").touch()
 
     def _java(self, target):
@@ -131,11 +137,19 @@ def _server_command(java, server):
     return [java, "-Xmx2g", *start, "nogui"]
 
 
-def _client_version(target):
-    """The client has no loader if the server reliably accepts it, like the players who do not know that there is a mod."""
-    if str(target).startswith(NEEDS_FORGE_CLIENT):
-        return f"forge::{_full_version(target)}"
-    return target.minecraft
+def _fetch_installer(target, file):
+    if target.runtime == "Fabric":
+        _fetch(FABRIC_INSTALLER_URL, file, "sha256", FABRIC_INSTALLER_SHA256)
+    else:
+        url = _installer_url(target)
+        _fetch(url, file, *_published_checksum(url))
+
+
+def _fetch_lost_library(server):
+    file = server / "libraries" / LOST_LIBRARY
+    if not file.exists():
+        url = f"{MAVEN_CENTRAL}/{LOST_LIBRARY}"
+        _fetch(url, file, *_published_checksum(url))
 
 
 def _installer_url(target):
@@ -154,7 +168,7 @@ def _full_version(target):
     published = maven_versions(f"{FORGE}/maven-metadata.xml")
     full = next((v for v in published if v == version or v.startswith(f"{version}-")), None)
     if full is None:
-        raise OSError(f"Forge {version} is not in the Maven repository yet")
+        raise Missing(f"Forge {version} is not in the Maven repository yet")
     return full
 
 
@@ -180,7 +194,10 @@ def _fetch(url, target, algorithm, checksum):
     if hashlib.new(algorithm, content).hexdigest() != checksum:
         raise OSError(f"Wrong checksum: {url}")
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_bytes(content)
+    # Nothing incomplete may stay if this is stopped
+    unfinished = target.with_name(f"{target.name}.part")
+    unfinished.write_bytes(content)
+    unfinished.replace(target)
     return target
 
 

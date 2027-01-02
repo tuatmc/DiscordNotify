@@ -1,0 +1,26 @@
+name: Restore archive
+description: Restore files from a cache with an archive of zstd --long, which is about half the size that the cache action makes
+inputs:
+  key:
+    description: Key of the cache
+    required: true
+  restore-keys:
+    description: Beginning of other keys that are better than nothing
+outputs:
+  cache-hit:
+    description: Whether there is a cache with exactly this key
+    value: ${{ steps.cache.outputs.cache-hit }}
+runs:
+  using: composite
+  steps:
+    - id: cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/archive.tar.zst
+        key: ${{ inputs.key }}
+        restore-keys: ${{ inputs.restore-keys }}
+    - if: steps.cache.outputs.cache-matched-key != ''
+      run: |
+        tar -xPf "$RUNNER_TEMP/archive.tar.zst" -I 'zstd -d --long=30'
+        rm "$RUNNER_TEMP/archive.tar.zst"
+      shell: bash

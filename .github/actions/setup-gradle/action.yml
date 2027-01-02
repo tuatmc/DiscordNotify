@@ -1,5 +1,9 @@
 name: Set up Gradle
 description: Install the JDKs and restore the Gradle files that every module needs
+inputs:
+  retry-minutes:
+    description: How long failed downloads are tried again. The rest of the job has to fit into its time limit after that
+    default: "30"
 outputs:
   cache-key:
     description: Key of the shared Gradle files
@@ -25,9 +29,16 @@ runs:
           home=JAVA_HOME_${version}_X64
           echo "JDK$version=${!home}" >> "$GITHUB_ENV"
         done
+        echo "RETRY_UNTIL=$(($(date +%s) + RETRY_MINUTES * 60))" >> "$GITHUB_ENV"
       shell: bash
+      env:
+        RETRY_MINUTES: ${{ inputs.retry-minutes }}
+    # A new cache on main starts empty, so that it has no old files
     - id: cache
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: ~/.gradle/caches
+        path: |
+          ~/.gradle/caches
+          ~/.gradle/wrapper
         key: gradle-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
+        restore-keys: ${{ github.ref != 'refs/heads/main' && 'gradle-' || '' }}
