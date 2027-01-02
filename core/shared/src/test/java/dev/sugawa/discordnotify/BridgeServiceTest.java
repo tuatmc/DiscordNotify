@@ -26,9 +26,11 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Collections;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -43,9 +45,11 @@ class BridgeServiceTest {
     private FakeDiscord discord;
     private FakeGateway gateway;
     private BridgeService service;
+    private Set<Thread> earlierSenders;
 
     @BeforeEach
     void create() throws IOException {
+        earlierSenders = senderThreads();
         discord = new FakeDiscord();
         gateway = new FakeGateway();
         discord.serveGateway(gateway.socketUrl(""));
@@ -54,10 +58,27 @@ class BridgeServiceTest {
     }
 
     @AfterEach
-    void close() throws IOException {
+    void close() throws IOException, InterruptedException {
         service.stop();
+        awaitSenders();
         gateway.close();
         discord.close();
+    }
+
+    /** server_stop is sent on another thread. A retry could reach a later fake Discord that got the same port. */
+    private void awaitSenders() throws InterruptedException {
+        for (Thread sender : senderThreads()) {
+            if (!earlierSenders.contains(sender)) {
+                sender.join(10_000);
+                assertFalse(sender.isAlive());
+            }
+        }
+    }
+
+    private static Set<Thread> senderThreads() {
+        return Thread.getAllStackTraces().keySet().stream()
+                .filter(thread -> thread.getName().equals("DiscordNotify-Sender"))
+                .collect(Collectors.toSet());
     }
 
     @Test
