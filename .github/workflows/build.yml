@@ -39,7 +39,7 @@ jobs:
 
   core:
     runs-on: ubuntu-26.04
-    timeout-minutes: 10
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -47,12 +47,20 @@ jobs:
           persist-credentials: false
       - id: gradle
         uses: ./.github/actions/setup-gradle
-      # A daemon could still write into the files that the next step saves
-      - run: ./gradlew --no-daemon -p core check
-      - if: steps.gradle.outputs.cache-hit != 'true'
+      # A daemon could still write into the files that are saved
+      - run: ./.github/scripts/retry-download.sh ./gradlew --no-daemon -p core check
+      - id: lint
+        name: Download what the job lint needs
+        if: steps.gradle.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        run: ./.github/scripts/retry-download.sh ./gradlew --no-daemon :spotlessCheck :lint
+      # Others cannot read the cache of a pull request, and it would push those of main out of the limit
+      - if: steps.lint.outcome == 'success'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/.gradle/caches
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
           key: ${{ steps.gradle.outputs.cache-key }}
 
   jar:
@@ -74,7 +82,15 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
-      - uses: ./.github/actions/setup-gradle
+      - id: gradle
+        uses: ./.github/actions/setup-gradle
+        with:
+          retry-minutes: ${{ matrix.versions && 60 || 30 }}
+      - id: downloads
+        uses: ./.github/actions/restore-downloads
+        with:
+          runtime: ${{ matrix.runtime }}
+          minecraft: ${{ matrix.minecraft }}
       - if: matrix.runtime == 'Forge'
         uses: ./.github/actions/prepare-forge
         with:
@@ -128,6 +144,22 @@ jobs:
           ./scripts/compatibility/check.py "$RUNTIME/$MINECRAFT/build/libs/"*.jar "$RUNTIME:$MINECRAFT" "${versions[@]}"
         env:
           VERSIONS: ${{ matrix.versions }}
+      # Now everything is downloaded, and it works. A problem with the cache must not stop a release. Without the shared
+      # files at the start, each cache would repeat them, so it waits for the next run
+      - id: pack
+        name: Pack the downloads
+        if: >-
+          ${{ steps.gradle.outputs.cache-hit == 'true' && steps.downloads.outputs.cache-hit != 'true'
+          && github.ref == 'refs/heads/main' && !matrix.versions }}
+        continue-on-error: true
+        timeout-minutes: 5
+        run: ./.github/scripts/pack-downloads.sh "$RUNNER_TEMP/archive.tar.zst" "$RUNNER_TEMP/shared-files"
+      - if: steps.pack.outcome == 'success'
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/archive.tar.zst
+          key: ${{ steps.downloads.outputs.key }}
       # A re-run replaces the results of the earlier attempt only if it has a file to upload
       - if: always()
         run: mkdir -p build/compatibility/results && echo "$GITHUB_RUN_ATTEMPT" > build/compatibility/results/attempt

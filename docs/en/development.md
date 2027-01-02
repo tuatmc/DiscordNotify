@@ -204,7 +204,7 @@ mise run build Forge:26.4
 - It does not check the real Discord, many players at once, or other mods
 - The games are downloaded first. Then they run in a sandbox without a network
 - The server starts with `eula=true`. Use the script only if you agree to the [Minecraft EULA](https://aka.ms/MinecraftEULA)
-- It exits with 1 if the jar failed, and with 75 if a download failed three times
+- It exits with 1 if the jar failed, and with 75 if the downloads failed again and again
 - Logs and screenshots are in `build/compatibility/results`. The games stay in `build/compatibility` for the next time and take several GB. Delete them when you are done
 - It needs Linux on x86_64, Python 3.12 or later, `bubblewrap`, `xvfb`, `openssl`, `libxtst6`, `xrandr` and Mesa. No window appears
 
@@ -248,7 +248,16 @@ mise run build Forge:26.4
   - It builds the jar and compiles the code with the newest versions. If the classes differ, the jar may fail with the newest versions, so there is a notice
   - Then it plays with the oldest and the newest versions (see [Check in the real game](#check-in-the-real-game))
   - The jar is uploaded as `jar-<runtime>-<module>` only if everything passed. If the check failed, the logs are in `check-failed-<runtime>-<module>` for 7 days
-- What Forge has prepared is cached on `main` only, because it takes minutes for each module
+- If a repository does not answer (timeout, HTTP 429 or 5xx), the download is tried again with growing pauses, for 30 minutes from the start of the job and for 60 in `new-loaders.yml`. A missing version, a test and code that does not compile fail at once
+- The downloads are cached, so that a job does not need the repositories if no version has changed. Only runs on `main` write the caches, and a PR reads them
+
+| Cache | Content | New when this changes |
+| --- | --- | --- |
+| `gradle-...` | Gradle, its plugins, and what `core` and the format check need | `gradle/libs.versions.toml`, the Gradle wrapper |
+| `downloads-<runtime>-<module>-...` | Libraries, tools and installers of one module, also for the check in the game | The same, and the versions in the `gradle.properties` of the module |
+| `forge-<module>-...` | What Forge has prepared for the oldest versions, because it takes minutes | These versions, ForgeGradle |
+
+- GitHub keeps up to 10 GB and deletes the caches that were not used for the longest time. The games of Mojang are too big for that, so each job downloads them
 
 ### New loaders
 

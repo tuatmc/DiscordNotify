@@ -1,0 +1,39 @@
+name: Restore downloads
+description: Restore the libraries, tools and installers that the job of a module downloads
+inputs:
+  runtime:
+    description: Runtime of the module
+    required: true
+  minecraft:
+    description: Oldest Minecraft version of the module
+    required: true
+outputs:
+  key:
+    description: Key of the cache
+    value: ${{ steps.key.outputs.key }}
+  cache-hit:
+    description: Whether nothing is missing
+    value: ${{ steps.cache.outputs.cache-hit }}
+runs:
+  using: composite
+  steps:
+    - id: key
+      run: |
+        # The caches of the modules do not repeat these files
+        find ~/.gradle/caches/modules-2/files-2.1 -type f > "$RUNNER_TEMP/shared-files" || true
+        versions=$({
+          grep -E '^(core|mappings|[A-Za-z]+Range|(newest|oldestBuildable)[A-Za-z]+)=' "$RUNTIME/$MINECRAFT/gradle.properties"
+          cat gradle/libs.versions.toml
+          grep -E '^[A-Z_]+_SHA256 =' scripts/compatibility/install.py
+        } | sha256sum)
+        echo "key=downloads-$RUNTIME-$MINECRAFT-${versions:0:16}" >> "$GITHUB_OUTPUT"
+      shell: bash
+      env:
+        RUNTIME: ${{ inputs.runtime }}
+        MINECRAFT: ${{ inputs.minecraft }}
+    # A new cache on main starts empty, so that it has no old files
+    - id: cache
+      uses: ./.github/actions/restore-archive
+      with:
+        key: ${{ steps.key.outputs.key }}
+        restore-keys: ${{ github.ref != 'refs/heads/main' && format('downloads-{0}-{1}-', inputs.runtime, inputs.minecraft) || '' }}
