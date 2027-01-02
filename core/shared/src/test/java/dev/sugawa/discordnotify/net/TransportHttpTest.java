@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.time.Duration;
@@ -151,9 +153,11 @@ class TransportHttpTest {
 
     @Test
     void failsWhenRefused() throws Exception {
-        URI url = url("/");
-        server.close();
-        assertThrows(IOException.class, () -> transport.exchange(HttpCall.get(url), LONG));
+        try (Socket reserved = new Socket()) {
+            reserved.bind(new InetSocketAddress("127.0.0.1", 0));
+            URI url = URI.create("http://127.0.0.1:" + reserved.getLocalPort());
+            assertThrows(IOException.class, () -> transport.exchange(HttpCall.get(url), LONG));
+        }
     }
 
     private Future<HttpReply> exchange(HttpCall call) {
