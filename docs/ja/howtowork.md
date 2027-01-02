@@ -41,7 +41,7 @@ flowchart LR
 | `GatewayClient` | `core/shared` | メッセージを受け取る接続を保つ |
 | `LanguageService` | `core/shared` | 翻訳を読み込む |
 | `ConfigProvider` | `core/shared`のインターフェース | 設定ファイルを読み書きする |
-| `Transport` | `core/shared`のインターフェース | HTTPとWebSocket.`core/java21`は`java.net.http`を使う.Java 8にはWebSocketが無いので,`core/java8`はソケットで自前で実装する |
+| `Transport` | `core/shared`のインターフェース | HTTPとWebSocket.HTTPは`core/java21`が`java.net.http`,`core/java8`がソケットを使う.WebSocketは両方が同じものをソケットで自前で実装する.Java 8には無く,`java.net.http`のものはメッセージの直後に切れたことを知らせないため |
 
 - `core/shared`はMinecraftもローダーも知らないので,coreのテストはどちらも無しで動く
 - 専用サーバーでだけ動く.クライアントにModがあるかは確かめない
@@ -211,7 +211,8 @@ flowchart TB
 | `DiscordNotify-Gateway` | Gatewayの仕事を順に全て行う |
 | `DiscordNotify-GatewayAddress` | Gatewayのアドレスを聞く |
 | `DiscordNotify-Language` | 言語を読み込む |
-| `DiscordNotify-Http`,`DiscordNotify-WebSocket`,`DiscordNotify-WebSocket-Send` | `core/java8`の通信 |
+| `DiscordNotify-WebSocket`,`DiscordNotify-WebSocket-Send` | Gatewayとの読み書き |
+| `DiscordNotify-Http` | WebSocketを開く.`core/java8`ではHTTPも行う |
 
 - 全てデーモンスレッドなので,サーバーの終了を妨げない
 - メッセージは,サーバーのタスクのキューを通してメインスレッドに渡す.Minecraft 1.7.10にはキューが無いので,Modが自前で持ち,tickの終わりごとに空にする

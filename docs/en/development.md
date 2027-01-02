@@ -65,7 +65,7 @@ mise run raise <a|b|c> <target>... <changelog>
 | Directory | What belongs there |
 | --- | --- |
 | `core/shared/src/main` | Code of both cores that does not touch Minecraft. It is not a Gradle project: each core compiles it |
-| `core/<core>/src/main` | Code of one core that does not touch Minecraft, such as the connections and, for `java8`, the format of the old language files |
+| `core/<core>/src/main` | Code of one core that does not touch Minecraft, such as the HTTP requests and, for `java8`, the format of the old language files |
 | `core/<core>/src/minecraft` | Code that touches Minecraft but no loader |
 | `core/<core>/src/minecraft-<version>` | The part of it that differs between Minecraft versions |
 | `<runtime>/<core>/src/main` | Code that touches the loader, and its resources |

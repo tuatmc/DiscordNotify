@@ -65,7 +65,7 @@ mise run raise <a|b|c> <target>... <changelog>
 | ディレクトリ | 置くもの |
 | --- | --- |
 | `core/shared/src/main` | 両方のcoreで同じ,Minecraftに触れないコード.Gradleのプロジェクトではなく,それぞれのcoreがコンパイルする |
-| `core/<core>/src/main` | 片方のcoreの,Minecraftに触れないコード.通信や,`java8`では古い言語ファイルの形式など |
+| `core/<core>/src/main` | 片方のcoreの,Minecraftに触れないコード.HTTPや,`java8`では古い言語ファイルの形式など |
 | `core/<core>/src/minecraft` | Minecraftに触れ,ローダーに触れないコード |
 | `core/<core>/src/minecraft-<バージョン>` | 上のうち,Minecraftのバージョンで違うもの |
 | `<ランタイム>/<core>/src/main` | ローダーに触れるコードとリソース |

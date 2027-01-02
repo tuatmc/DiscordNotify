@@ -1,11 +1,10 @@
 package dev.sugawa.discordnotify.net;
 
 import java.io.IOException;
-import java.net.URI;
 import java.time.Duration;
 
 /**
- * Connections with plain sockets.
+ * HTTP with plain sockets.
  * HttpURLConnection sends an unanswered POST again, or loses the body of a 401.
  */
 final class SocketTransport implements Transport {
@@ -17,10 +16,5 @@ final class SocketTransport implements Transport {
                 return HttpExchange.run(connection, call);
             });
         }
-    }
-
-    @Override
-    public void connect(URI url, Duration timeout, WebSocketEvents events) {
-        new SocketWebSocket(url, timeout, events).start();
     }
 }

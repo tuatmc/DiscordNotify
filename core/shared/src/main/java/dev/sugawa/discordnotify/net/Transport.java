@@ -9,6 +9,11 @@ public interface Transport {
     /** Waits until the whole reply is read. The timeout covers everything; when it passes, SocketTimeoutException. */
     HttpReply exchange(HttpCall call, Duration timeout) throws IOException, InterruptedException;
 
-    /** Starts to open a WebSocket and returns at once. The timeout covers everything until it is open. */
-    void connect(URI url, Duration timeout, WebSocketEvents events);
+    /**
+     * Starts to open a WebSocket and returns at once. The timeout covers everything until it is open.
+     * The WebSocket of java.net.http does not report a cut that comes while it delivers a text.
+     */
+    default void connect(URI url, Duration timeout, WebSocketEvents events) {
+        new SocketWebSocket(url, timeout, events).start();
+    }
 }

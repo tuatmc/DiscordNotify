@@ -8,12 +8,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.io.EOFException;
 import java.io.IOException;
 import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.time.Duration;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -80,19 +78,10 @@ class SocketTransportTest {
 
     @Test
     void doesNotQuoteInvalidHeaders() {
-        HttpCall call = HttpCall.get(url("http")).header("Authorization", "Bot secret\nX: y");
+        HttpCall call = HttpCall.get(url()).header("Authorization", "Bot secret\nX: y");
         IOException error = assertThrows(IOException.class, () -> transport.exchange(call, TIMEOUT));
         assertInstanceOf(IllegalArgumentException.class, error.getCause());
         assertFalse((error + " " + error.getCause()).contains("secret"));
-    }
-
-    @Test
-    void reportsCutConnectionWithoutMessage() throws Exception {
-        CompletableFuture<Throwable> failure = new CompletableFuture<>();
-        transport.connect(url("ws"), TIMEOUT, new RecordingFailure(failure));
-        FakeWebSocketPeer.upgrade(server.accept()).drop();
-        assertTrue(failure.get() instanceof EOFException);
-        assertNull(failure.get().getMessage());
     }
 
     private void assertFailsAfter(String broken) throws Exception {
@@ -105,32 +94,10 @@ class SocketTransportTest {
     }
 
     private Future<HttpReply> get() {
-        return executor.submit(() -> transport.exchange(HttpCall.get(url("http")), TIMEOUT));
+        return executor.submit(() -> transport.exchange(HttpCall.get(url()), TIMEOUT));
     }
 
-    private URI url(String scheme) {
-        return URI.create(scheme + "://127.0.0.1:" + server.port());
-    }
-
-    private static final class RecordingFailure implements WebSocketEvents {
-        private final CompletableFuture<Throwable> failure;
-
-        RecordingFailure(CompletableFuture<Throwable> failure) {
-            this.failure = failure;
-        }
-
-        @Override
-        public void onOpen(WebSocketLink link) {}
-
-        @Override
-        public void onText(String text) {}
-
-        @Override
-        public void onClose(int code, String reason) {}
-
-        @Override
-        public void onError(Throwable error) {
-            failure.complete(error);
-        }
+    private URI url() {
+        return URI.create("http://127.0.0.1:" + server.port());
     }
 }

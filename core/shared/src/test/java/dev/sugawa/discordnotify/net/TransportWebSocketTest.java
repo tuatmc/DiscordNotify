@@ -7,6 +7,7 @@ import static dev.sugawa.discordnotify.net.FakeWebSocketPeer.PING;
 import static dev.sugawa.discordnotify.net.FakeWebSocketPeer.PONG;
 import static dev.sugawa.discordnotify.net.FakeWebSocketPeer.RESERVED_BIT;
 import static dev.sugawa.discordnotify.net.FakeWebSocketPeer.TEXT;
+import static dev.sugawa.discordnotify.net.RecordingEvents.CUT;
 import static dev.sugawa.discordnotify.net.RecordingEvents.ERROR;
 import static dev.sugawa.discordnotify.net.RecordingEvents.OPEN;
 import static dev.sugawa.discordnotify.testing.TestValues.repeat;
@@ -130,9 +131,19 @@ class TransportWebSocketTest {
     @Test
     void failsOnceWhenTheConnectionIsCut() throws Exception {
         open().drop();
-        assertEquals(ERROR, events.next());
+        assertEquals(CUT, events.next());
         events.link().send("late");
         assertTrue(events.staysQuiet());
+    }
+
+    @Test
+    void reportsCutThatComesWhileATextIsDelivered() throws Exception {
+        events.holdTexts(100);
+        FakeWebSocketPeer peer = open();
+        peer.send("last");
+        peer.drop();
+        assertEquals("text last", events.next());
+        assertEquals(CUT, events.next());
     }
 
     @Test

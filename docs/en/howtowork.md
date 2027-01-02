@@ -41,7 +41,7 @@ flowchart LR
 | `GatewayClient` | `core/shared` | Keeps the connection over which the messages arrive |
 | `LanguageService` | `core/shared` | Loads the translations |
 | `ConfigProvider` | An interface in `core/shared` | Reads and writes the config file |
-| `Transport` | An interface in `core/shared` | HTTP and WebSocket. `core/java21` uses `java.net.http`. `core/java8` has its own on sockets, because Java 8 has no WebSocket |
+| `Transport` | An interface in `core/shared` | HTTP and WebSocket. For HTTP, `core/java21` uses `java.net.http` and `core/java8` sockets. Both have the same WebSocket on sockets, because Java 8 has none and the one of `java.net.http` does not report a cut that comes right after a message |
 
 - `core/shared` knows neither Minecraft nor a loader, so the tests of the core run without them
 - The mod only starts on a dedicated server. Clients are not asked whether they have it
@@ -211,7 +211,8 @@ flowchart TB
 | `DiscordNotify-Gateway` | Everything of the Gateway, in order |
 | `DiscordNotify-GatewayAddress` | Asks for the address of the Gateway |
 | `DiscordNotify-Language` | Loads the languages |
-| `DiscordNotify-Http`, `DiscordNotify-WebSocket`, `DiscordNotify-WebSocket-Send` | Connections of `core/java8` |
+| `DiscordNotify-WebSocket`, `DiscordNotify-WebSocket-Send` | Read from and write to the Gateway |
+| `DiscordNotify-Http` | Opens the WebSocket. In `core/java8` also the HTTP requests |
 
 - All of them are daemon threads, so they do not keep the server running
 - Messages reach the main thread through the task queue of the server. Minecraft 1.7.10 has none, so the mod has its own there and empties it at the end of each tick

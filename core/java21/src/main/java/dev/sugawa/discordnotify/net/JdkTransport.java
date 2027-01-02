@@ -2,7 +2,6 @@ package dev.sugawa.discordnotify.net;
 
 import java.io.IOException;
 import java.net.SocketTimeoutException;
-import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpRequest.BodyPublishers;
@@ -14,7 +13,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
-/** Connections with java.net.http. */
+/** HTTP with java.net.http. */
 final class JdkTransport implements Transport {
     private static final int PROXY_AUTHENTICATION_REQUIRED = 407;
 
@@ -33,15 +32,6 @@ final class JdkTransport implements Transport {
         } finally {
             exchange.cancel(true);
         }
-    }
-
-    @Override
-    public void connect(URI url, Duration timeout, WebSocketEvents events) {
-        JdkWebSocket socket = new JdkWebSocket(events);
-        http.newWebSocketBuilder()
-                .connectTimeout(timeout)
-                .buildAsync(url, socket)
-                .whenComplete((opened, error) -> socket.failIfPresent(error));
     }
 
     private static HttpRequest request(HttpCall call) {
