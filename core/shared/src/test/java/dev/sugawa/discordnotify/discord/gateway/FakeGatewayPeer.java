@@ -38,7 +38,7 @@ public final class FakeGatewayPeer {
 
     /** Cuts the connection without a close code. */
     void drop() throws IOException {
-        socket.drop();
+        socket.reset();
     }
 
     /** The next payload that is not a heartbeat. */
